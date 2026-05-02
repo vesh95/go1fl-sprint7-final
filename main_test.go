@@ -57,45 +57,41 @@ func TestCafeCount(t *testing.T) {
 	moscow := cafeList["moscow"]
 	tula := cafeList["tula"]
 
-	requests := map[string][]struct {
+	requests := []struct {
 		count, want int
+		city        string
 	}{
-		"moscow": {
-			{0, 1},
-			{1, 1},
-			{2, 2},
-			{100, len(moscow)},
-		},
-		"tula": {
-			{0, 1},
-			{1, 1},
-			{2, 2},
-			{100, len(tula)},
-		},
+		{0, 0, "moscow"},
+		{1, min(len(moscow), 1), "moscow"},
+		{2, min(len(moscow), 2), "moscow"},
+		{100, min(len(moscow), 100), "moscow"},
+		{0, 0, "tula"},
+		{1, min(len(tula), 1), "tula"},
+		{2, min(len(tula), 2), "tula"},
+		{100, min(len(tula), 100), "tula"},
 	}
 
-	for city, cases := range requests {
-		for _, v := range cases {
-			response := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodGet, "/cafe", nil)
+	for _, v := range requests {
+		response := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/cafe", nil)
 
-			query := req.URL.Query()
-			query.Set("city", city)
-			query.Set("count", strconv.Itoa(v.count))
-			req.URL.RawQuery = query.Encode()
+		query := req.URL.Query()
+		query.Set("city", v.city)
+		query.Set("count", strconv.Itoa(v.count))
+		req.URL.RawQuery = query.Encode()
 
-			handler.ServeHTTP(response, req)
+		handler.ServeHTTP(response, req)
 
-			require.Equal(t, http.StatusOK, response.Code)
+		require.Equal(t, http.StatusOK, response.Code)
 
-			body := response.Body.String()
-			elems := strings.Split(body, ",")
+		body := response.Body.String()
+		elems := strings.Split(body, ",")
 
-			assert.Equal(t, v.want, len(elems))
-			if v.count == 0 {
-				assert.Empty(t, body)
-			}
+		if v.count == 0 {
+			assert.Empty(t, body)
+			continue
 		}
+		assert.Len(t, elems, v.want)
 	}
 }
 
@@ -133,8 +129,10 @@ func TestCafeSearch(t *testing.T) {
 
 		elems := strings.Split(body, ",")
 
+		assert.Len(t, elems, v.wantCount)
+
 		for _, e := range elems {
-			assert.True(t, strings.Contains(strings.ToLower(e), strings.ToLower(v.search)))
+			assert.Contains(t, strings.ToLower(e), strings.ToLower(v.search))
 		}
 	}
 }
